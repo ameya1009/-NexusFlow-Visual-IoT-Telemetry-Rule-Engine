@@ -1,12 +1,36 @@
 import FlowCanvas from './components/FlowCanvas';
 import Sidebar from './components/Sidebar';
+import { useTelemetrySocket } from './hooks/useTelemetrySocket';
+import TelemetryPanel from './components/TelemetryPanel';
 
 export default function App() {
+  const { liveReadings, latestReading, alerts, connectionStatus } = useTelemetrySocket();
+
   return (
-    <div style={{ display: 'flex', width: '100vw', height: '100vh', overflow: 'hidden', background: '#111' }}>
-      <Sidebar />
-      <div style={{ flexGrow: 1, height: '100%' }}>
-        <FlowCanvas />
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        width: '100vw',
+        height: '100vh',
+        overflow: 'hidden',
+        background: '#11131a',
+      }}
+    >
+      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+        <Sidebar />
+        <div style={{ flexGrow: 1, height: '100%', minWidth: 0 }}>
+          <FlowCanvas />
+        </div>
+      </div>
+
+      <div style={{ flexShrink: 0 }}>
+        <TelemetryPanel
+          liveReadings={liveReadings}
+          latestReading={latestReading}
+          alerts={alerts}
+          connectionStatus={connectionStatus}
+        />
       </div>
     </div>
   );
