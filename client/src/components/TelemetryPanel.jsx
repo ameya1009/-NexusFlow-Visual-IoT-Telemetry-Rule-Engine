@@ -88,7 +88,37 @@ export default function TelemetryPanel({
           </span>
         </div>
 
-        <div style={{ margin: '10px 0' }}>
+        <div
+  style={{
+    margin: '10px 0',
+    padding: '10px 12px',
+    borderRadius: '8px',
+    backgroundColor: '#181c24',
+    border: '1px solid #2a3044',
+    minHeight: '78px',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+    gap: '4px',
+  }}
+>
+  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+    <div style={{ fontSize: '26px', fontWeight: 700, color: '#ffffff', lineHeight: 1.1 }}>
+      {latestReading && Number.isFinite(Number(latestReading.value))
+        ? Number(latestReading.value).toFixed(2)
+        : '--'}
+    </div>
+    <div style={{ fontSize: '11px', color: '#9ca3af', textAlign: 'right' }}>
+      Samples: {liveReadings.length}
+    </div>
+  </div>
+  <div style={{ fontSize: '12px', color: '#9ca3af' }}>
+    Source: {latestReading?.sensorId || latestReading?.nodeId || 'Waiting for live telemetry stream...'}
+  </div>
+  <div style={{ fontSize: '11px', color: '#6b7280' }}>
+    Updated: {latestReading?.timestamp || 'No reading yet'}
+  </div>
+</div>
           <div style={{ fontSize: '28px', fontWeight: 700, color: '#ffffff' }}>
             {latestReading && Number.isFinite(Number(latestReading.value))
               ? Number(latestReading.value).toFixed(2)
