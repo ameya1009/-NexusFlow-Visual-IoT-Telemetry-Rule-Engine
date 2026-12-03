@@ -68,13 +68,17 @@ export default function TelemetryPanel({
           </span>
           <span
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '11px',
-              color: statusColor,
-              fontWeight: 600,
-            }}
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '6px',
+          padding: '3px 8px',
+          borderRadius: '999px',
+          backgroundColor: 'rgba(255, 255, 255, 0.05)',
+          border: '1px solid #2a3044',
+          fontSize: '11px',
+          color: statusColor,
+          fontWeight: 600,
+        }}
           >
             <span
               style={{
@@ -199,9 +203,18 @@ export default function TelemetryPanel({
         </div>
 
         {alerts.length === 0 ? (
-          <div style={{ fontSize: '12px', color: '#6b7280', paddingTop: '12px' }}>
-            No alerts triggered yet. Listening for <code>alert:fired</code> events...
-          </div>
+          <div
+          style={{
+            fontSize: '12px',
+            color: '#9ca3af',
+            padding: '12px',
+            borderRadius: '6px',
+            backgroundColor: '#181c24',
+            border: '1px dashed #2a3044',
+          }}
+        >
+          No threshold alerts triggered yet. Listening for <code>alert:fired</code> events...
+        </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {alerts.map((alert) => (
