@@ -151,6 +151,11 @@ export default function TelemetryPanel({
         <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: 600, marginBottom: '6px' }}>
           LIVE STREAM CHART (THROTTLED)
         </div>
+        {chartData.length === 0 && (
+       <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '6px' }}>
+          Awaiting telemetry samples to plot live trend.
+       </div>
+          )}
         <div style={{ width: '100%', height: '135px' }}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData}>
