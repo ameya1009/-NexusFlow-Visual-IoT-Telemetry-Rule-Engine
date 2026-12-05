@@ -14,6 +14,7 @@ export default function TelemetryPanel({
   latestReading = null,
   alerts = [],
   connectionStatus = 'disconnected',
+  onClearAlerts,
 }) {
   const chartData = useMemo(() => {
     return [...liveReadings].reverse().map((item, idx) => ({
@@ -68,17 +69,17 @@ export default function TelemetryPanel({
           </span>
           <span
             style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '6px',
-          padding: '3px 8px',
-          borderRadius: '999px',
-          backgroundColor: 'rgba(255, 255, 255, 0.05)',
-          border: '1px solid #2a3044',
-          fontSize: '11px',
-          color: statusColor,
-          fontWeight: 600,
-        }}
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '3px 8px',
+              borderRadius: '999px',
+              backgroundColor: 'rgba(255, 255, 255, 0.05)',
+              border: '1px solid #2a3044',
+              fontSize: '11px',
+              color: statusColor,
+              fontWeight: 600,
+            }}
           >
             <span
               style={{
@@ -93,43 +94,44 @@ export default function TelemetryPanel({
         </div>
 
         <div
-  style={{
-    margin: '10px 0',
-    padding: '10px 12px',
-    borderRadius: '8px',
-    backgroundColor: '#181c24',
-    border: '1px solid #2a3044',
-    minHeight: '78px',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-    gap: '4px',
-  }}
->
-  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
-    <div style={{ fontSize: '26px', fontWeight: 700, color: '#ffffff', lineHeight: 1.1 }}>
-      {latestReading && Number.isFinite(Number(latestReading.value))
-        ? Number(latestReading.value).toFixed(2)
-        : '--'}
-    </div>
-    <div style={{ fontSize: '11px', color: '#9ca3af', textAlign: 'right' }}>
-      Samples: {liveReadings.length}
-    </div>
-  </div>
-  <div style={{ fontSize: '12px', color: '#9ca3af' }}>
-    Source: {latestReading?.sensorId || latestReading?.nodeId || 'Waiting for live telemetry stream...'}
-  </div>
-  <div style={{ fontSize: '11px', color: '#6b7280' }}>
-    Updated: {latestReading?.timestamp || 'No reading yet'}
-  </div>
-</div>
-          <div style={{ fontSize: '28px', fontWeight: 700, color: '#ffffff' }}>
-            {latestReading && Number.isFinite(Number(latestReading.value))
-              ? Number(latestReading.value).toFixed(2)
-              : '--'}
+          style={{
+            margin: '10px 0',
+            padding: '10px 12px',
+            borderRadius: '8px',
+            backgroundColor: '#181c24',
+            border: '1px solid #2a3044',
+            minHeight: '78px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: '4px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              gap: '8px',
+            }}
+          >
+            <div style={{ fontSize: '26px', fontWeight: 700, color: '#ffffff', lineHeight: 1.1 }}>
+              {latestReading && Number.isFinite(Number(latestReading.value))
+                ? Number(latestReading.value).toFixed(2)
+                : '--'}
+            </div>
+            <div style={{ fontSize: '11px', color: '#9ca3af', textAlign: 'right' }}>
+              Samples: {liveReadings.length}
+            </div>
           </div>
-          <div style={{ fontSize: '12px', color: '#9ca3af', marginTop: '4px' }}>
-            Source: {latestReading?.sensorId || latestReading?.nodeId || 'Waiting for stream...'}
+          <div style={{ fontSize: '12px', color: '#9ca3af' }}>
+            Source:{' '}
+            {latestReading?.sensorId ||
+              latestReading?.nodeId ||
+              'Waiting for live telemetry stream...'}
+          </div>
+          <div style={{ fontSize: '11px', color: '#6b7280' }}>
+            Updated: {latestReading?.timestamp || 'No reading yet'}
           </div>
         </div>
 
@@ -152,10 +154,10 @@ export default function TelemetryPanel({
           LIVE STREAM CHART (THROTTLED)
         </div>
         {chartData.length === 0 && (
-       <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '6px' }}>
-          Awaiting telemetry samples to plot live trend.
-       </div>
-          )}
+          <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '6px' }}>
+            Awaiting telemetry samples to plot live trend.
+          </div>
+        )}
         <div style={{ width: '100%', height: '135px' }}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData}>
@@ -205,21 +207,38 @@ export default function TelemetryPanel({
           <span style={{ fontSize: '12px', color: '#9ca3af', fontWeight: 600 }}>
             ALERTS FEED ({alerts.length})
           </span>
+          {typeof onClearAlerts === 'function' && alerts.length > 0 && (
+            <button
+              type="button"
+              onClick={onClearAlerts}
+              style={{
+                padding: '2px 8px',
+                fontSize: '11px',
+                borderRadius: '4px',
+                border: '1px solid #2a3044',
+                backgroundColor: '#181c24',
+                color: '#e5e7eb',
+                cursor: 'pointer',
+              }}
+            >
+              Clear
+            </button>
+          )}
         </div>
 
         {alerts.length === 0 ? (
           <div
-          style={{
-            fontSize: '12px',
-            color: '#9ca3af',
-            padding: '12px',
-            borderRadius: '6px',
-            backgroundColor: '#181c24',
-            border: '1px dashed #2a3044',
-          }}
-        >
-          No threshold alerts triggered yet. Listening for <code>alert:fired</code> events...
-        </div>
+            style={{
+              fontSize: '12px',
+              color: '#9ca3af',
+              padding: '12px',
+              borderRadius: '6px',
+              backgroundColor: '#181c24',
+              border: '1px dashed #2a3044',
+            }}
+          >
+            No threshold alerts triggered yet. Listening for <code>alert:fired</code> events...
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {alerts.map((alert) => (
