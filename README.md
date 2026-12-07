@@ -10,10 +10,12 @@ NexusFlow is structured as a modular monorepo to ensure clean separation of conc
 
 ```
 NexusFlow/
-├── client/              # Frontend (Member 3): React, React Flow, Recharts, WebSocket client
+├── client/              # Frontend (Member 3): React, React Flow, Vite
 │   ├── src/
 │   │   ├── components/  # FlowCanvas, Sidebar node palette, node settings
+│   │   ├── utils/       # Graph validation & contract JSON serialization helpers
 │   │   └── App.jsx
+│   ├── test/            # Client unit tests (node:test)
 │   └── package.json
 ├── server/              # Backend (Members 1 & 2): Express, MongoDB Time-Series, RxJS
 │   ├── src/
@@ -68,14 +70,22 @@ npm run dev
 
 ---
 
-## 4. Key Server Scripts
+## 4. Key Server & Client Scripts
 
+### Server (`server/`)
 | Command | Purpose |
 | :--- | :--- |
-| `npm test` | Runs the automated test suite across all modules (26+ tests) |
+| `npm test` | Runs the automated server test suite across all modules (64 tests across 37 suites) |
 | `npm run mock-sensor` | Runs the high-speed IoT mock sensor simulator (default: 1,000 readings at 100/sec) |
 | `npm run verify-demo` | Executes the end-to-end Week 1 ingestion audit demo |
 | `npm run audit` | Runs the Ingestion Storage & Throughput benchmark utility |
+
+### Client (`client/`)
+| Command | Purpose |
+| :--- | :--- |
+| `npm test` | Runs the automated client graph contract unit tests (10 tests across 3 suites) |
+| `npm run lint` | Runs ESLint across the client codebase |
+| `npm run build` | Builds the Vite production bundle |
 
 ---
 
@@ -83,6 +93,7 @@ npm run dev
 
 - `GET /api/health` — System and database connectivity health check
 - `POST /api/telemetry` — High-speed single / batch telemetry ingestion (`insertMany, ordered: false`)
+- `GET /api/telemetry/query` — Time-range, sensorId, and metric telemetry query
 - `GET /api/telemetry/latest` — Query latest telemetry records by sensorId
 - `POST /api/graphs` — Validate and save visual graph JSON (Ajv validated)
 - `GET /api/graphs/:id` — Retrieve a saved rule graph by ID

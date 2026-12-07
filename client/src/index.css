@@ -10,3 +10,20 @@ body, html {
 * {
   box-sizing: border-box;
 }
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 2px;
+}
+.react-flow__controls-button {
+  background-color: #1a1a1a !important;
+  color: #fff !important;
+  border-bottom: 1px solid #333 !important;
+  fill: currentColor !important;
+}
+.react-flow__controls-button:hover {
+  background-color: #2d2d2d !important;
+}
+.react-flow__controls-button svg {
+  fill: currentColor !important;
+}

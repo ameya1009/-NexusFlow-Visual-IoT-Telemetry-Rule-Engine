@@ -1,9 +1,9 @@
-import React, { useState, useCallback, useRef } from 'react';
-import { 
-  ReactFlow, 
+import { useState, useCallback, useRef, useEffect } from 'react';
+import {
+  ReactFlow,
   MiniMap,
-  Controls, 
-  Background, 
+  Controls,
+  Background,
   useNodesState,
   useEdgesState,
   addEdge,
@@ -11,6 +11,7 @@ import {
   useReactFlow
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { validateGraph, serializeToContractJson } from '../utils/graphContract';
 
 const initialNodes = [
   { 
@@ -32,19 +33,34 @@ const getId = (existingNodes = []) => {
   return `node_${id++}`;
 };
 
-function FlowCanvasContent() {
+function FlowCanvasContent({ onRegisterAddNode }) {
   const reactFlowWrapper = useRef(null);
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedNode, setSelectedNode] = useState(null);
   const [exportedJson, setExportedJson] = useState(null);
   const [statusMessage, setStatusMessage] = useState(null);
+  const statusTimerRef = useRef(null);
   const { screenToFlowPosition } = useReactFlow();
 
-  const showStatus = (text, isError = false) => {
+  const showStatus = useCallback((text, isError = false) => {
+    if (statusTimerRef.current) {
+      clearTimeout(statusTimerRef.current);
+    }
     setStatusMessage({ text, isError });
-    setTimeout(() => setStatusMessage(null), 4000);
-  };
+    statusTimerRef.current = setTimeout(() => {
+      setStatusMessage(null);
+      statusTimerRef.current = null;
+    }, 4000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current) {
+        clearTimeout(statusTimerRef.current);
+      }
+    };
+  }, []);
 
   const onConnect = useCallback(
     (params) => setEdges((eds) => addEdge(params, eds)),
@@ -128,7 +144,41 @@ const generateLabel = (data) => {
     [screenToFlowPosition, setNodes],
   );
 
-  const onNodeClick = useCallback((event, node) => {
+  const addNodeFromPalette = useCallback(
+    (nodeConfig) => {
+      setNodes((nds) => {
+        const offset = (nds.length % 6) * 36;
+        const newNode = {
+          id: getId(nds),
+          type: nodeConfig.type === 'source.sensor' ? 'input' : 'default',
+          data: { label: generateLabel(nodeConfig), ...nodeConfig },
+          position: { x: 250 + offset, y: 120 + offset },
+          style: getNodeStyle(nodeConfig.type),
+        };
+        return nds.concat(newNode);
+      });
+      showStatus(`Added ${nodeConfig.type} node to canvas.`);
+    },
+    [setNodes, showStatus],
+  );
+
+  useEffect(() => {
+    onRegisterAddNode?.(addNodeFromPalette);
+    return () => onRegisterAddNode?.(null);
+  }, [onRegisterAddNode, addNodeFromPalette]);
+
+  useEffect(() => {
+    if (!exportedJson) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setExportedJson(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [exportedJson]);
+
+  const onNodeClick = useCallback((...[, node]) => {
     setSelectedNode(node);
   }, []);
 
@@ -139,190 +189,36 @@ const generateLabel = (data) => {
   const handlePropertyChange = (key, value) => {
     if (!selectedNode) return;
 
-    setNodes((nds) =>
-      nds.map((node) => {
-        if (node.id === selectedNode.id) {
-          const updatedData = { ...node.data, [key]: value };
-          updatedData.label = generateLabel(updatedData);
+    const updatedData = { ...selectedNode.data, [key]: value };
+    updatedData.label = generateLabel(updatedData);
+    const updatedNode = { ...selectedNode, data: updatedData };
 
-          const updatedNode = { ...node, data: updatedData };
-          setSelectedNode(updatedNode);
-          return updatedNode;
-        }
-        return node;
-      })
+    setSelectedNode(updatedNode);
+    setNodes((nds) =>
+      nds.map((node) => (node.id === selectedNode.id ? { ...node, data: updatedData } : node))
     );
   };
 
-  // Client-Side Validation (Fields, connectivity, and cycles/loops)
-  const validateGraph = () => {
-    if (nodes.length === 0) {
-      return { valid: false, error: 'Canvas is empty. Add at least one node.' };
-    }
-
-    // 1. Check required configuration fields per node type
-    for (const node of nodes) {
-      const { type } = node.data || {};
-
-      if (type === 'source.sensor') {
-        if (!node.data.sensorId || !String(node.data.sensorId).trim()) {
-          return { valid: false, error: `Validation Failed: Source node (${node.id}) requires a Sensor ID.` };
-        }
-        if (!node.data.metric || !String(node.data.metric).trim()) {
-          return { valid: false, error: `Validation Failed: Source node (${node.id}) requires a Metric.` };
-        }
-      }
-
-      if (type === 'filter.movingAverage') {
-        const win = Number(node.data.windowSize);
-        if (!win || win <= 0) {
-          return { valid: false, error: `Validation Failed: Filter node (${node.id}) requires a Window Size greater than 0.` };
-        }
-      }
-
-      if (type === 'action.sms') {
-        if (!node.data.phone || !String(node.data.phone).trim()) {
-          return { valid: false, error: `Validation Failed: SMS Action node (${node.id}) requires a Phone Number.` };
-        }
-        if (node.data.threshold === undefined || node.data.threshold === '' || Number.isNaN(Number(node.data.threshold))) {
-          return { valid: false, error: `Validation Failed: SMS Action node (${node.id}) requires a valid Threshold.` };
-        }
-      }
-
-      if (type === 'action.webhook') {
-        if (!node.data.webhookUrl || !String(node.data.webhookUrl).trim()) {
-          return { valid: false, error: `Validation Failed: Webhook Action node (${node.id}) requires a Webhook URL.` };
-        }
-      }
-    }
-
-    // 2. Check incoming/outgoing connectivity
-    for (const node of nodes) {
-      const hasIncoming = edges.some((e) => e.target === node.id);
-      const hasOutgoing = edges.some((e) => e.source === node.id);
-
-      if (node.data.type === 'action.sms' || node.data.type === 'action.webhook') {
-        if (!hasIncoming) {
-          return {
-            valid: false,
-            error: `Validation Failed: Action node (${node.id}) must have an incoming connection.`
-          };
-        }
-      } else if (node.data.type !== 'source.sensor') {
-        if (!hasIncoming || !hasOutgoing) {
-          return {
-            valid: false,
-            error: `Validation Failed: Processing node (${node.id}) should have both incoming and outgoing connections.`
-          };
-        }
-      }
-    }
-
-    // 3. Check for cycles / loops using DFS
-    const adjList = {};
-    nodes.forEach((n) => (adjList[n.id] = []));
-    edges.forEach((e) => {
-      if (adjList[e.source]) adjList[e.source].push(e.target);
-    });
-
-    const visited = new Set();
-    const recStack = new Set();
-
-    const hasCycle = (nodeId) => {
-      if (!visited.has(nodeId)) {
-        visited.add(nodeId);
-        recStack.add(nodeId);
-
-        for (const neighbor of adjList[nodeId] || []) {
-          if (!visited.has(neighbor) && hasCycle(neighbor)) return true;
-          if (recStack.has(neighbor)) return true;
-        }
-      }
-      recStack.delete(nodeId);
-      return false;
-    };
-
-    for (const node of nodes) {
-      if (hasCycle(node.id)) {
-        return { valid: false, error: 'Validation Failed: Graph contains an infinite loop (cycle detected).' };
-      }
-    }
-
-    return { valid: true };
-  };
-
-  // Serialize React Flow state into clean Backend JSON Contract
-  const serializeToContractJson = () => {
-    return {
-      nodes: nodes.map((node) => {
-        const { label, type, ...rawData } = node.data || {};
-        const cleanedData = { ...rawData };
-
-        if (cleanedData.windowSize !== undefined && cleanedData.windowSize !== '') {
-          cleanedData.windowSize = Number(cleanedData.windowSize);
-        }
-        if (cleanedData.threshold !== undefined && cleanedData.threshold !== '') {
-          cleanedData.threshold = Number(cleanedData.threshold);
-        }
-        if (cleanedData.factor !== undefined && cleanedData.factor !== '') {
-          cleanedData.factor = Number(cleanedData.factor);
-        }
-        if (cleanedData.value !== undefined && cleanedData.value !== '') {
-          cleanedData.value = Number(cleanedData.value);
-        }
-
-        return {
-          id: node.id,
-          type: type || node.type,
-          data: cleanedData,
-          position: node.position
-        };
-      }),
-      edges: edges.map((edge) => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target
-      }))
-    };
-  };
-
   const handleExportJson = () => {
-    const validation = validateGraph();
+    const validation = validateGraph(nodes, edges);
     if (!validation.valid) {
       showStatus(validation.error, true);
       return;
     }
 
-    const contractPayload = serializeToContractJson();
+    const contractPayload = serializeToContractJson(nodes, edges);
     setExportedJson(JSON.stringify(contractPayload, null, 2));
     showStatus('Graph validated and serialized to contract JSON!');
   };
 
-  const handleDownloadContractJson = () => {
-    const validation = validateGraph();
-    if (!validation.valid) {
-      showStatus(validation.error, true);
-      return;
-    }
-    const payload = JSON.stringify(serializeToContractJson(), null, 2);
-    const blob = new Blob([payload], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'nexusflow-contract.json';
-    link.click();
-    URL.revokeObjectURL(url);
-    showStatus('Contract JSON file downloaded!');
-  };
-
   const handleSaveGraph = () => {
-    const validation = validateGraph();
+    const validation = validateGraph(nodes, edges);
     if (!validation.valid) {
       showStatus(validation.error, true);
       return;
     }
 
-    const contractPayload = serializeToContractJson();
+    const contractPayload = serializeToContractJson(nodes, edges);
     localStorage.setItem('nexusflow_saved_graph', JSON.stringify(contractPayload));
     showStatus('Graph saved successfully!');
   };
@@ -359,7 +255,7 @@ const handleLoadGraph = () => {
       setSelectedNode(null);
       setExportedJson(null);
       showStatus('Saved graph loaded onto canvas!');
-    } catch (e) {
+    } catch {
       showStatus('Failed to deserialize saved graph.', true);
     }
   };
@@ -377,19 +273,22 @@ const handleLoadGraph = () => {
         gap: '10px',
         alignItems: 'center'
       }}>
-        <button 
+        <button
+          type="button"
           onClick={handleSaveGraph}
           style={{ background: '#2d2d2d', color: '#fff', border: '1px solid #444', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '13px' }}
         >
           💾 Save Graph
         </button>
-        <button 
+        <button
+          type="button"
           onClick={handleLoadGraph}
           style={{ background: '#2d2d2d', color: '#fff', border: '1px solid #444', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '13px' }}
         >
           📂 Load Saved
         </button>
-        <button 
+        <button
+          type="button"
           onClick={handleExportJson}
           style={{ background: '#4f46e5', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '500' }}
         >
@@ -399,19 +298,23 @@ const handleLoadGraph = () => {
 
       {/* Status Toast Notification */}
       {statusMessage && (
-        <div style={{
-          position: 'absolute',
-          top: '60px',
-          left: '20px',
-          zIndex: 20,
-          background: statusMessage.isError ? '#7f1d1d' : '#064e3b',
-          color: '#fff',
-          border: `1px solid ${statusMessage.isError ? '#ef4444' : '#10b981'}`,
-          padding: '10px 16px',
-          borderRadius: '6px',
-          fontSize: '13px',
-          maxWidth: '400px'
-        }}>
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: 'absolute',
+            top: '60px',
+            left: '20px',
+            zIndex: 20,
+            background: statusMessage.isError ? '#7f1d1d' : '#064e3b',
+            color: '#fff',
+            border: `1px solid ${statusMessage.isError ? '#ef4444' : '#10b981'}`,
+            padding: '10px 16px',
+            borderRadius: '6px',
+            fontSize: '13px',
+            maxWidth: '400px'
+          }}
+        >
           {statusMessage.text}
         </div>
       )}
@@ -438,28 +341,33 @@ const handleLoadGraph = () => {
 
       {/* Right Settings Panel */}
       {selectedNode && (
-        <div style={{
-          width: '280px',
-          background: '#1a1a1a',
-          color: '#fff',
-          padding: '20px',
-          borderLeft: '1px solid #333',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '15px',
-          zIndex: 10
-        }}>
+        <aside
+          aria-label="Node settings"
+          style={{
+            width: '280px',
+            background: '#1a1a1a',
+            color: '#fff',
+            padding: '20px',
+            borderLeft: '1px solid #333',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '15px',
+            zIndex: 10
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0, fontSize: '16px', color: '#4f46e5' }}>Node Settings</h3>
-            <button 
-              onClick={() => setSelectedNode(null)}
-              style={{ background: 'transparent', border: 'none', color: '#888', cursor: 'pointer', fontSize: '16px' }}
-            >
+            <h2 style={{ margin: 0, fontSize: '16px', color: '#818cf8' }}>Node Settings</h2>
+              <button
+                type="button"
+                aria-label="Close node settings"
+                onClick={() => setSelectedNode(null)}
+                style={{ background: 'transparent', border: 'none', color: '#b3b3b3', cursor: 'pointer', fontSize: '16px', minWidth: '28px', minHeight: '28px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+              >
               ✕
             </button>
           </div>
-          
-          <div style={{ fontSize: '12px', color: '#888' }}>
+
+          <div style={{ fontSize: '12px', color: '#b3b3b3' }}>
             ID: {selectedNode.id} | Type: {selectedNode.data.type}
           </div>
 
@@ -493,8 +401,8 @@ const handleLoadGraph = () => {
               Window Size:
               <input 
                 type="number" 
-                value={selectedNode.data.windowSize || ''} 
-                onChange={(e) => handlePropertyChange('windowSize', parseInt(e.target.value) || 0)}
+                value={selectedNode.data.windowSize ?? ''} 
+                onChange={(e) => handlePropertyChange('windowSize', e.target.value === '' ? '' : parseInt(e.target.value, 10))}
                 style={{ background: '#2d2d2d', border: '1px solid #444', color: '#fff', padding: '8px', borderRadius: '4px' }}
               />
             </label>
@@ -515,14 +423,14 @@ const handleLoadGraph = () => {
                 Threshold:
                 <input 
                   type="number" 
-                  value={selectedNode.data.threshold || ''} 
-                  onChange={(e) => handlePropertyChange('threshold', parseInt(e.target.value) || 0)}
+                  value={selectedNode.data.threshold ?? ''} 
+                  onChange={(e) => handlePropertyChange('threshold', e.target.value === '' ? '' : Number(e.target.value))}
                   style={{ background: '#2d2d2d', border: '1px solid #444', color: '#fff', padding: '8px', borderRadius: '4px' }}
                 />
               </label>
             </>
           )}
-        </div>
+        </aside>
       )}
 
       {/* Exported Contract JSON Modal */}
@@ -536,23 +444,32 @@ const handleLoadGraph = () => {
           alignItems: 'center',
           zIndex: 50
         }}>
-          <div style={{
-            background: '#1a1a1a',
-            border: '1px solid #4f46e5',
-            borderRadius: '8px',
-            padding: '20px',
-            width: '500px',
-            maxWidth: '90%',
-            color: '#fff',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px'
-          }}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exported-json-modal-title"
+            style={{
+              background: '#1a1a1a',
+              border: '1px solid #4f46e5',
+              borderRadius: '8px',
+              padding: '20px',
+              width: '500px',
+              maxWidth: '90%',
+              color: '#fff',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px'
+            }}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '16px', color: '#10b981' }}>✅ Serialized Contract JSON</h3>
-              <button 
+              <h2 id="exported-json-modal-title" style={{ margin: 0, fontSize: '16px', color: '#10b981' }}>
+                ✅ Serialized Contract JSON
+              </h2>
+              <button
+                type="button"
+                aria-label="Close exported JSON modal"
                 onClick={() => setExportedJson(null)}
-                style={{ background: 'transparent', border: 'none', color: '#888', cursor: 'pointer', fontSize: '16px' }}
+                style={{ background: 'transparent', border: 'none', color: '#b3b3b3', cursor: 'pointer', fontSize: '16px', minWidth: '28px', minHeight: '28px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
               >
                 ✕
               </button>
@@ -571,6 +488,7 @@ const handleLoadGraph = () => {
             </pre>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
               <button
+                type="button"
                 onClick={() => {
                   navigator.clipboard.writeText(exportedJson);
                   showStatus('Copied JSON to clipboard!');
@@ -587,11 +505,11 @@ const handleLoadGraph = () => {
   );
 }
 
-export default function FlowCanvas() {
+export default function FlowCanvas({ onRegisterAddNode }) {
   return (
     <ReactFlowProvider>
-      <div style={{ width: '100vw', height: '100vh', background: '#111', display: 'flex' }}>
-        <FlowCanvasContent />
+      <div style={{ width: '100%', height: '100%', background: '#111', display: 'flex' }}>
+        <FlowCanvasContent onRegisterAddNode={onRegisterAddNode} />
       </div>
     </ReactFlowProvider>
   );
