@@ -5,7 +5,13 @@ import { useTelemetrySocket } from './hooks/useTelemetrySocket';
 import TelemetryPanel from './components/TelemetryPanel';
 
 export default function App() {
-  const { liveReadings, latestReading, alerts, connectionStatus } = useTelemetrySocket();
+  const {
+    liveReadings,
+    latestReading,
+    alerts,
+    connectionStatus,
+    activeNodeIds,
+  } = useTelemetrySocket();
   const [clearedAlertCount, setClearedAlertCount] = useState(0);
 
   const visibleAlerts = useMemo(
@@ -31,7 +37,7 @@ export default function App() {
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <Sidebar />
         <div style={{ flexGrow: 1, height: '100%', minWidth: 0 }}>
-          <FlowCanvas />
+          <FlowCanvas activeNodeIds={activeNodeIds} />
         </div>
       </div>
 
