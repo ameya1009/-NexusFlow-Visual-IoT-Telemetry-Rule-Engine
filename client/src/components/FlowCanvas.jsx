@@ -264,7 +264,10 @@ const handleLoadGraph = () => {
     <div ref={reactFlowWrapper} style={{ width: '100%', height: '100%', display: 'flex', position: 'relative' }}>
       
       {/* Top Action Toolbar */}
-      <div style={{
+      <div
+        role="toolbar"
+        aria-label="Workflow actions"
+        style={{
         position: 'absolute',
         top: '15px',
         left: '20px',
