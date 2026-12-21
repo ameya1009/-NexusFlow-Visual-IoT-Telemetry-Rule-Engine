@@ -11,6 +11,7 @@ describe('NexusFlow Accessibility & CI Safeguards', () => {
     const css = fs.readFileSync(path.join(CLIENT_ROOT, 'src/index.css'), 'utf8');
     assert.match(css, /@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)/i);
     assert.match(css, /:focus-visible\s*\{[\s\S]*?outline:\s*2px\s+solid/i);
+    assert.match(css, /main\[tabindex="-1"\]:focus-visible\s*\{[\s\S]*?outline-offset:\s*-2px/i);
     assert.match(css, /\.skip-link:focus-visible/);
   });
 
